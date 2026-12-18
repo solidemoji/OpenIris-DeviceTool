@@ -222,6 +222,49 @@ if not hasattr(a, "lbl_update"):
 if getattr(a, "btn_fw_load", None) is None or str(a.btn_fw_load.cget("text")) != "检查更新":
     fails.append("固件列表按钮应改名为「检查更新」")
 
+print("\n=== A1g. 检查更新：主站连不上 → 自动切备用站（Netlify）===")
+fl = appmod.flasher
+_real_get = fl.http_get
+_PAGE_HTML = ('<esp-web-install-button manifest="./manifest.json">'
+              '<button slot="activate"><span class="zh">刷入测试固件</span></button></esp-web-install-button>')
+_MANIFEST = ('{"name":"FaceTracker","version":"9.9.9","builds":[{"chipFamily":"ESP32-S3",'
+             '"parts":[{"path":"a.bin","offset":4096}]}]}')
+_seen = []
+def _fake_get(url, timeout=25.0):
+    _seen.append(url)
+    if "github.io" in url:
+        raise fl.FlashError(f"下载失败 {url}：getaddrinfo failed")
+    if url.endswith("manifest.json"):
+        return _MANIFEST.encode()
+    return _PAGE_HTML.encode()
+fl.http_get = _fake_get
+try:
+    a.do_load_firmware()
+    wait_idle(2.0)
+    _opts = a._fw_opts
+    print("  选项:", [(o.title, o.version) for o in _opts],
+          "| manifest:", _opts[0].manifest_url if _opts else None)
+    _ok = (bool(_opts) and _opts[0].version == "9.9.9"
+           and _opts[0].manifest_url.startswith(fl.BACKUP_PAGE))
+    if not _ok:
+        fails.append("主站失败时没自动切备用站")
+    if not any("备用站" in zh for zh, _en in a._logs):
+        fails.append("日志里没有切备用站的记录")
+    if not any(u.startswith(fl.BACKUP_PAGE) for u in _seen):
+        fails.append("没有请求过备用站 URL")
+    # 都失败 ⇒ FlashError
+    def _all_fail(url, timeout=25.0):
+        raise fl.FlashError("下载失败 %s：x" % url)
+    fl.http_get = _all_fail
+    try:
+        fl.list_firmware()
+        fails.append("主/备站都失败时应抛 FlashError")
+    except fl.FlashError as e:
+        print("  两站都失败 ->", str(e)[:70])
+finally:
+    fl.http_get = _real_get
+    a._fw_opts = []
+
 print("\n=== A2. mDNS 名校验 + 密码眼睛 ===")
 for nm, want in (("eye-left", True), ("ppft-2", True), ("-bad", False), ("bad name", False), ("", False)):
     got = valid_mdns_name(nm)

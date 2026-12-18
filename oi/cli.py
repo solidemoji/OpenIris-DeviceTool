@@ -184,7 +184,7 @@ def cmd_make_flashable(args):
 def cmd_flash(args):
     from . import flasher
 
-    source = args.source or flasher.DEFAULT_PAGE
+    source = args.source or None
     if args.list:
         opts = flasher.list_firmware(source)
         for i, o in enumerate(opts):

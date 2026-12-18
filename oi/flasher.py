@@ -23,6 +23,9 @@ import urllib.request
 from dataclasses import dataclass, field
 
 DEFAULT_PAGE = "https://solidemoji.github.io/XiaoEsp32S3-OpenIrisESPIDF-WebFlasher/"
+# 备用站（Netlify 镜像，页面/固件同源）：主站连不上（GitHub Pages / DNS 失败）时自动切换
+BACKUP_PAGE = "https://xiaoesp32s3-openirisespidf-webflasher.netlify.app/"
+PAGES = (DEFAULT_PAGE, BACKUP_PAGE)
 CACHE_ROOT = os.path.join(
     os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"),
     "OpenIrisDeviceTool",
@@ -117,15 +120,31 @@ def load_manifest(opt: FirmwareOption) -> FirmwareOption:
     return opt
 
 
-def list_firmware(page_url: str = DEFAULT_PAGE) -> list[FirmwareOption]:
-    """列出 webflasher 页面上的全部可刷选项（含 manifest 详情）。"""
-    html = http_get(page_url).decode("utf-8", "replace")
-    opts = parse_page(html, page_url)
-    if not opts:
-        raise FlashError(f"页面里没找到 <esp-web-install-button manifest=...>：{page_url}")
-    for o in opts:
-        load_manifest(o)
-    return opts
+def list_firmware(page_url: str | None = None, *, on_fallback=None) -> list[FirmwareOption]:
+    """列出 webflasher 页面上的全部可刷选项（含 manifest 详情）。
+
+    page_url 为空（默认）时按 PAGES 顺序尝试：主站连不上/页面不对就自动切备用站；
+    显式传 page_url 时只用该地址。on_fallback(url, errors) 可选回调：切备用站前通知调用方。
+    """
+    pages = [page_url] if page_url else list(PAGES)
+    errors: list[str] = []
+    for i, url in enumerate(pages):
+        if i > 0 and on_fallback:
+            try:
+                on_fallback(url, errors)
+            except Exception:
+                pass
+        try:
+            html = http_get(url).decode("utf-8", "replace")
+            opts = parse_page(html, url)
+            if not opts:
+                raise FlashError(f"页面里没找到 <esp-web-install-button manifest=...>：{url}")
+            for o in opts:
+                load_manifest(o)
+            return opts
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{url}：{e}")
+    raise FlashError("主站/备用站都不可用 —— " + "；".join(errors))
 
 
 # --------------------------------------------------------------------- 下载

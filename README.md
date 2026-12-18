@@ -30,7 +30,7 @@ OpenIris 固件按模式切换 USB 形态：
    （勾选擦除则先 `erase-flash`）
 5. 进度从 esptool 的 `(NN %)` 里解析（esptool 用 `\r` 刷进度，一行可能挤多个百分比 → 取最后一个）
 
-webflasher 地址**不在界面显示**：固定使用 `DEFAULT_PAGE`（`https://solidemoji.github.io/XiaoEsp32S3-OpenIrisESPIDF-WebFlasher/`）。
+webflasher 地址**不在界面显示**：固定使用 `DEFAULT_PAGE`（`https://solidemoji.github.io/XiaoEsp32S3-OpenIrisESPIDF-WebFlasher/`）；**主站连不上/页面解析失败时自动切备用站** `BACKUP_PAGE`（`https://xiaoesp32s3-openirisespidf-webflasher.netlify.app/`，同页面的 Netlify 镜像）——manifest 与各个 bin 的下载也跟着走备用站，日志会写「主站连不上，自动切备用站…」「已使用备用站」。
 右上按钮叫「**检查更新**」：拉回页面上的固件列表后，把 web 固件 `version` 与设备
 `who_am_i` 里的 `version` 按数字段比较（`1.1.0 > 1.0.2`），web 更高时在固件区提示
 「发现新固件 vX（当前 vY）—— 可点「刷写」更新」并写日志；否则清空提示。

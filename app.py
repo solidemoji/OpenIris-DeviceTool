@@ -1313,7 +1313,15 @@ class App(ctk.CTk):
 
         def job():
             self.log(f"检查更新：{url}", f"Checking for updates: {url}")
-            opts = flasher.list_firmware(url)
+
+            def _fallback(u: str, _errs: list[str]) -> None:
+                self.log(f"主站连不上，自动切备用站：{u}",
+                         f"Primary site unreachable — switching to backup: {u}")
+
+            opts = flasher.list_firmware(on_fallback=_fallback)
+            if opts and opts[0].manifest_url.startswith(flasher.BACKUP_PAGE):
+                self.log(f"已使用备用站：{flasher.BACKUP_PAGE}",
+                         f"Using backup site: {flasher.BACKUP_PAGE}")
             self._fw_opts = opts
             self.log(f"共 {len(opts)} 个可选固件", f"{len(opts)} firmware option(s) available")
             for o in opts:
